@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendario delle Frasi 💜</title>
+  <style>
+    /* ======= BASE ======= */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #faf5ff 0%, #f8f9fa 100%);
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 40px 20px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1 {
+      font-weight: 600;
+      font-size: 2rem;
+      margin-bottom: 10px;
+      color: #222;
+    }
+
+    h2, h3 {
+      font-weight: 400;
+      margin: 5px 0 20px 0;
+    }
+
+    h2 {
+      color: #3d3d3d;
+    }
+
+    h3 {
+      color: #777;
+      font-size: 1rem;
+    }
+
+    /* ======= GRID ======= */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+      gap: 12px;
+      max-width: 800px;
+      width: 100%;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(6px);
+      border-radius: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      border: 1px solid rgba(0,0,0,0.1);
+      transition: 0.3s ease;
+    }
+
+    /* ======= CELLE ======= */
+    .day {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .day:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    }
+
+    .day.locked {
+      background: #f1f3f5;
+      color: #aaa;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .day.opened {
+      background: linear-gradient(135deg, #e0b3e8, #c788f2);
+      color: white;
+      box-shadow: 0 2px 10px rgba(185, 96, 219, 0.3);
+      border: none;
+    }
+
+    .day.toOpen {
+      background: #fff0fc;
+      border: 2px dashed #c788f2;
+      color: #b347c3;
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.9; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* ======= MODAL ======= */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.3s ease, visibility 0.3s;
+    }
+
+    .modal.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 25px 30px;
+      border-radius: 16px;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      animation: pop 0.3s ease;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-content p {
+      font-size: 1.2rem;
+      margin-bottom: 15px;
+      color: #333;
+    }
+
+    button {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #c788f2;
+      color: white;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.2s ease;
+    }
+
+    button:hover {
+      background: #b072dc;
+    }
+
+    /* ======= TIMER / MESSAGGI ======= */
+    #nuova {
+      color: #4a148c;
+      font-weight: 600;
+      background: #f5e8ff;
+      padding: 8px 16px;
+      border-radius: 8px;
+    }
+
+    #timer {
+      color: #555;
+      background: #f1f1f1;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    /* ======= CUORICINI ======= */
+    .heart {
+      position: fixed;
+      top: -20px;
+      color: #f48fb1;
+      font-size: 1em;
+      opacity: 0.9;
+      animation: floatDown linear infinite;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    @keyframes floatDown {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(110vh) rotate(360deg);
+        opacity: 0.4;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Calendario delle Frasi</h1>
+  <h2 id="nuova"></h2>
+  <h3 id="timer"></h3>
+  <div class="grid" id="calendar"></div>
+
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <p id="phraseText"></p>
+      <button id="closeModal">Chiudi</button>
+    </div>
+  </div>
+
+  <script>
+    const startDay = new Date(2025, 9, 15)
+    const today = new Date()
+    const totalDays = 100;
+    const phrases = [
+      "mi manchi di già <3", 
+      "mandami un bacino (perchè io te ne mando uno enorme)",
+      "🎊 SONO 3 MESIIIIII!!!! 🎊", 
+      "ti invierò foto bicipiti 💪", 
+      "ti mando tanti tanti bacetti", 
+      "ti penso anche oggi!", 
+      "ricordati di fare la pipì 💦", 
+      "anche oggi assomigli ad una scimmia 🙊", 
+      "mi piaci ancora! (forse anche più di ieri)", 
+      "ti annuso i piedini mentre dormi", 
+      "🍅 *lancio del pomodoro", 
+      "questo è un coupon per venirti a trovare da usare quando vuoi",
+      "ti puzza il culetto (se vuoi te lo lavo io 😳)",
+      "TI SEI MERITATA UNA FOTO VISINO",
+      "ew... senti che puzza... sembra di essere in una giungla tra le scimmie...o aspetta...sei te la scimmia! 🫵🤣",
+      "🌶	Ti vogghiu beni 🌶",
+      "🩸🦇 é halloween! 🎃💀",
+      "Inizia la No-Nut-November. La perderò?",
+      "Quando vieni a trovarmi? 💗	",
+      "🐒 UGA BUGA U-U-U A-A-A-A 🦍",
+      "QUESTA NOTTE TI SPERO DI SOGNARTI! (dato che non vuoi dormire con me)",
+      "Qualcuno ha detto bube? (.  )(  .)",
+      "bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino bacino",
+      "Questo è un coupon per avere foto bicipiti quando vuoi",
+      "Qualcuno non ha fatto la cacca oggi...",
+      "Fotina visino? (RiCAMBIO!)",
+      "Ti penzu assaje",
+      "domani mangiamo l'nduja (scherzo)",  
+      "Dai un bacio ad Iron, due alla gatta (non ricordo il nome), tre a tua mamma 😝, quattro a Carlo 🥵 e cinque a te da parte mia",
+      "A vogghia mu ndi fai ricci e cannola, ca u santu ch'è de marmuru non suda - non ho assolutamente idea di cosa significhi",
+      "💐🌷🌹🥀🪷🌺🌸🌼 FIORELLINI PER TE 💐🌷🌹🥀🪷🌺🌸🌼",
+      "Questa notte pensami! (io farò lo stesso e forse ci sentiremo più vicini)",
+      "🫵 Qualcuno ha fatto una puzzetta! 💨",
+      "💕 !!!SONO 4 MESI!!!!	💕",
+      "pipì, pupù, l'hai fatta proprio tu 🫵",
+      "💘 SEI MIA 💘",
+      "Micò ➡️ 🦧",
+      "UN MEGA ABBRACCIONE 🫂",
+      "QUANDO CI VEDIAMO? QUANDO CI VEDIAMO? 😽",
+      "Mi manca il tuo sorriso... non è che me lo invieresti ? 😳",
+      "Questo è un coupon per farti fare un ditalino quando vuoi ... 🫣	",
+      "🫳	👣 dammi piedi 🫳	👣	",
+      "Domani vengo a casa tua. No scelta",
+      "Facciamo la cacca assime tenendoci per mano, uno di fronte all'altro, guardandoci intensamente negli occhi? 👀",
+      "Ti vulissi un munnu di beni - sicily",
+      "MMMMMMMIIIIIIIII MMMAAAAAAANNNNNNNNCCCCCCHHHHHHHIIII",
+      "Spero tu sia riuscita a farmi perdere la No-Nut-November 🤭",
+      "Questo è un coupon per andare a pattinare sul ghiaccio quando vuoi",
+      "Qualcuno non si lava da un pò...",
+      "Veni cca ca ti fazzu 'n'abbrazzu 🫂",
+      "Se oggi non mi dai un bacio, un negro ti entrerà dalla finestra mentre dormi",
+      "è da un pò che non controllo se fai la pipì prima di andare a dormire... pisciona 🫵🤣",
+      "oggi mi sei mancata così tanto che mi toccherà andare da qualche hoes a farmi consolare e tenere al caldo - (STO SCHERZANDO)",
+      "Se oggi non mi dai 100 baci mi raserò a 0",
+      "Questo è un coupon per un foto sexy da usare quando vuoi... 🫣	",
+      "Sai che c'è una ragazza che mi piace tanto che si chiama come te? 🤭",
+      "QUESTO è IL SEGNO PER FARSI UN NUOVO TATUAGGIO",
+      "Guardiamo un episodio di bojack assieme?",
+      "Vorrei tanto stringerti come se fossi un mio peluche personale", 
+      "smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack smack", 
+      "te sei la classica scimmia che se non arriva alla banana dice che è acerba - scema sei una scimmia ti puoi arrampicare 🫵🤣", 
+      "Scusa per il messaggio di ieri però non ce ne è neanche uno che possa farti arrabbiare. Poi sembra che non l'abbai fatto io. ENORME BACIO ", 
+      "Trade offert: tu mi mandi un video dove mi dai un bacio e io faccio lo stesso. Accetti?", 
+      "❣❣❣ SONO 5 MESI ❣❣❣(impossibile)", 
+      "SEI BELLISSIMA!", 
+      "Facciamo una videochiamata stasera?", 
+      "Vorrei che fossi qui nel letto con me - Fa tanto freddo da solo!", 
+      "☃️❄ INIZIA L'INVERNO ❄☃️", 
+      "Mi piaci tanto!",
+      "Facciamo delle co-op su clash?", 
+      "BUONA VIGILIA (magari riusciamo a passarla assieme)", 
+      "🎅🎄 BUON NATALE!!!! 🎄🎅", 
+      "come regalo questo è un coupon per qualunque cosa a tua scelta - (so già che me ne pentirò)", 
+      "è anniversario della nostra prima uscita 😍 - (da rifare)", 
+      "Non è che mi ghosterai come l'anno scorso vero? 🥺", 
+      "Che ne dici di una cioccolata calsa, un film e noi due sotto le coperte? 🍵", 
+      "«Ah bella, cu 'na faccia accussì non ti possono tenere senza scorta!» - ottenuto da chatGPT ala richiesta di come un calabrese sedurebbe una ragazza. Ha funzionato?", 
+      "DIVERTITI A CAPODANNO - io ti penserò tutto l'anno", 
+      "🎆🎉🎆 BUON ANNO NUOVO 🎇🎉🎇(c'è un evento su whatsapp che dice che dobbiamo fare sesso....)",
+      "Mi sembra di non vederti da un anno ... XD", 
+      "ULTIME SETTIMANE E POI RITORNO A TORMENTARTI A NOVA 💜", 
+      "in caso te lo domandassi, si mi manchi ancora 🥺", 
+      "😽 QUEST'ANNO MI SEMBRI ANCORA PIù BELLA DELL'ANNO SCORSO! 😽", 
+      "ECCO CHI è LA BEFANA CHE MI ENTRA DI NOTTE A MORDERMI I PIEDI 🫵", 
+      "Tenendo conto che ieri era l'epifania, probabilmente oggi lo passerò sul cesso a sdiarreare liquido. 💩 Augurami buona fortuna 😭", 
+      "Trade offert: ci facciamo una doccia e ognuno invia all'altro una foto. Accetti ? 🫣 - anche perchè te ne hai proprio bisogno. Senti che puzza 🫵🤣", 
+      "bacino sul viso, bacino sulle labbra, bacino sulla fronte, bacino sulla giancia, bacino sul nasino, bacino sull'occhio, bacino, bacino, bacino e un ultimo ... bacione", 
+      "Questo è un coupon per una foto schiena da usare quando vuoi... 🫣	", 
+      "A bedda, vieni qua ca ti do 'nu bacio",
+      "😵‍💫 SEI STUPENDA 😵‍💫 - e anche stupida 🫵🤣", 
+      "hehehhehehehe vuoi - hehehehheeh vuoi uscire - hehehehehehe vuoi uscire con - heheheheheh vuoi uscire con me? 🫣", 
+      "Ti piaccio ancora? Perchè tu si!", 
+      "gnom gnom gnom *ti mangio culetto. gnom gnom gnom *ti mangio le tette. gnom gnom gnom *ti mangio le guanciotte. gnom gnom gnom *non ci sei più 🤤", 
+      "SCEMA CHI LEGGE 🫵🤣 - scherzo, maschero la mia tristezza con la comicità. Mi manchi 😭", 
+      " ...è da metà anno che stiamo assieme.... ti senti bene?💀", 
+      "Se siamo giunti fino a qui senza esserci lasciati ecco l'ultimo coupon... puoi usarlo per andare assieme in calabria 😭", 
+      "teoricamente tra pochissimo finirò il tirocinio e potremo vederci più spesso! 🩷", 
+      "TI AMO.", 
+      "🎂 MIO COMPLEANNO !!!!",
+      "🎁 BUON COMPLEANNO!!! +21 (sei piccola 😋)"
+    ];
+
+    const calendar = document.getElementById('calendar');
+    const modal = document.getElementById('modal');
+    const phraseText = document.getElementById('phraseText');
+    const closeModal = document.getElementById('closeModal');
+
+    const latestDay = parseInt(((today - startDay)/(1000 * 60 * 60 * 24))+1)
+
+    for (let i = 1; i <= totalDays; i++) {
+      const day = document.createElement('div');
+      day.classList.add('day');
+      day.textContent = i;
+
+      if (i > latestDay) {
+        day.classList.add('locked');
+      } else if (i < latestDay) {
+        day.classList.add('opened');
+      } else {
+        if (localStorage.getItem("opened") === "true") {
+          day.classList.add('opened');
+        } else {
+          day.classList.add('toOpen');
+        }
+      }
+
+      day.addEventListener('click', () => {
+        if (i > latestDay) return;
+        day.classList.add('opened');
+        day.classList.remove('toOpen');
+        localStorage.setItem("opened", true);
+        phraseText.textContent = phrases[i - 1] || "Nessuna frase per oggi 💜";
+        modal.classList.add('show');
+      });
+
+      calendar.appendChild(day);
+    }
+
+    setInterval(aggiornaTimer, 1000);
+    console.log(latestDay)
+    if (document.getElementsByClassName("day")[latestDay - 1].classList.contains('toOpen')) {
+      document.getElementById("nuova").style.display="block";
+      document.getElementById("nuova").innerText = "✨ Puoi aprire una nuova casella!";
+      document.getElementById("timer").style.display="none";
+    } else {
+      document.getElementById("timer").style.display="block";
+      document.getElementById("nuova").style.display="none";
+    }
+
+    function aggiornaTimer() {
+      const adesso = new Date();
+      let ore = (23 - adesso.getHours()).toString().padStart(2, '0');
+      let minuti = (59 - adesso.getMinutes()).toString().padStart(2, '0');
+      let secondi = (59 - adesso.getSeconds()).toString().padStart(2, '0');
+      document.getElementById("timer").innerText = "⏳ Prossima casella tra " + ore + ":" + minuti + ":" + secondi;
+
+      if (secondi == 0 && minuti == 0 && ore == 0) {
+        localStorage.setItem("latestDay", latestDay + 1);
+        localStorage.setItem("opened", false);
+        location.reload();
+      }
+    }
+
+    closeModal.addEventListener('click', () => {
+      modal.classList.remove('show');
+      location.reload();
+    });
+
+    // 💖 Cuoricini fluttuanti
+    function createHeart() {
+      const heart = document.createElement('div');
+      heart.classList.add('heart');
+      heart.textContent = '❤';
+      heart.style.left = Math.random() * window.innerWidth + 'px';
+      heart.style.animationDuration = (4 + Math.random() * 6) + 's';
+      heart.style.fontSize = (12 + Math.random() * 24) + 'px';
+      document.body.appendChild(heart);
+      setTimeout(() => heart.remove(), 10000);
+    }
+
+    setInterval(createHeart, 300);
+  </script>
+</body>
+</html>
